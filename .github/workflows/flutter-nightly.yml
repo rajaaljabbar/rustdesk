@@ -27,6 +27,7 @@ jobs:
           version: ${{ env.LLVM_VERSION }}
 
       - name: Install Flutter
+        id: flutter
         uses: subosito/flutter-action@v2
         with:
           channel: "stable"
@@ -37,9 +38,10 @@ jobs:
         run: |
           flutter doctor -v
           flutter precache --windows
+          $flutterRoot = "${{ steps.flutter.outputs['CACHE-PATH'] }}"
           Invoke-WebRequest -Uri https://github.com/rustdesk/engine/releases/download/main/windows-x64-release.zip -OutFile windows-x64-release.zip
           Expand-Archive -Path windows-x64-release.zip -DestinationPath windows-x64-release
-          mv -Force windows-x64-release/* C:/hostedtoolcache/windows/flutter/stable-${{ env.FLUTTER_VERSION }}-x64/bin/cache/artifacts/engine/windows-x64-release/
+          Copy-Item -Path "windows-x64-release\*" -Destination "$flutterRoot\bin\cache\artifacts\engine\windows-x64-release\" -Recurse -Force
 
       - name: Patch Flutter dropdown
         shell: bash
@@ -63,12 +65,10 @@ jobs:
         shell: bash
         run: |
           cargo install flutter_rust_bridge_codegen --version 1.80.1 --locked
-          pushd flutter
           flutter_rust_bridge_codegen \
-            --rust-input ../src/flutter_ffi.rs \
-            --dart-output ./lib/generated_bridge.dart \
-            --c-output ./macos/Runner/bridge_generated.h
-          popd
+            --rust-input src/flutter_ffi.rs \
+            --dart-output flutter/lib/generated_bridge.dart \
+            --c-output flutter/macos/Runner/bridge_generated.h
 
       - name: Setup vcpkg
         uses: lukka/run-vcpkg@v11
