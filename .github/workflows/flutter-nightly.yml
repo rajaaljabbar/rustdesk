@@ -82,6 +82,13 @@ jobs:
         run: |
           $VCPKG_ROOT/vcpkg install --triplet x64-windows-static --x-install-root="$VCPKG_ROOT/installed"
 
+      - name: Inject Server Config
+        shell: bash
+        run: |
+          sed -i "s|option_env!(\"RENDEZVOUS_SERVER\")|Some(\"${{ secrets.RENDEZVOUS_SERVER }}\")|g" libs/hbb_common/src/config.rs
+          sed -i "s|option_env!(\"RS_PUB_KEY\")|Some(\"${{ secrets.RS_PUB_KEY }}\")|g" libs/hbb_common/src/config.rs
+          grep -n -C 2 "RENDEZVOUS_SERVER\|RS_PUB_KEY" libs/hbb_common/src/config.rs
+
       - name: Build RustDesk Windows x64
         run: |
           python3 .\build.py --portable --flutter --skip-portable-pack --hwcodec --vram
