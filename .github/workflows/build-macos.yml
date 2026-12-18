@@ -1,0 +1,68 @@
+name: Build Custom RustDesk macOS (Apple Silicon & Intel)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-macos:
+    name: Build macOS (${{ matrix.arch }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-14        # Apple Silicon (M1/M2/M3/M4)
+            arch: aarch64
+            target: aarch64-apple-darwin
+            dmg_name: phincon-remote-macos-arm64.dmg
+          - os: macos-13        # Intel (x86_64)
+            arch: x86_64
+            target: x86_64-apple-darwin
+            dmg_name: phincon-remote-macos-x86_64.dmg
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Inject Server Config
+        shell: bash
+        run: |
+          sed -i '' 's|pub const RENDEZVOUS_SERVERS: &\[&str\] = &\[.*\];|pub const RENDEZVOUS_SERVERS: \&[\&str] = \&["${{ secrets.RENDEZVOUS_SERVER }}"];|g' libs/hbb_common/src/config.rs
+          sed -i '' 's|pub const RS_PUB_KEY: &str = ".*";|pub const RS_PUB_KEY: \&str = "${{ secrets.RS_PUB_KEY }}";|g' libs/hbb_common/src/config.rs
+          sed -i '' 's|pub const API_SERVER: &str = ".*";|pub const API_SERVER: \&str = "${{ secrets.API_SERVER }}";|g' libs/hbb_common/src/config.rs
+          # Biarkan APP_NAME tetap default RustDesk agar tidak memicu bug path/service di macOS
+          sed -n '71p;116,118p' libs/hbb_common/src/config.rs
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.24.5'
+          cache: true
+
+      - name: Install build dependencies
+        run: |
+          brew install cmake ninja pkg-config create-dmg
+          cargo install flutter_rust_bridge_codegen --version 1.80.1 --locked
+
+      - name: Build RustDesk macOS DMG
+        run: |
+          python3 ./build.py --flutter --hwcodec
+
+      - name: Rename DMG artifact
+        run: |
+          DMG_FILE=$(ls rustdesk-*.dmg | head -n 1)
+          mv "$DMG_FILE" "${{ matrix.dmg_name }}"
+
+      - name: Upload macOS Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: phincon-remote-macos-${{ matrix.arch }}
+          path: ${{ matrix.dmg_name }}
