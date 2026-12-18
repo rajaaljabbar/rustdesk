@@ -88,7 +88,6 @@ jobs:
          sed -i 's|pub const RENDEZVOUS_SERVERS: &\[&str\] = &\[.*\];|pub const RENDEZVOUS_SERVERS: \&[\&str] = \&["${{ secrets.RENDEZVOUS_SERVER }}"];|g' libs/hbb_common/src/config.rs
          sed -i 's|pub const RS_PUB_KEY: &str = ".*";|pub const RS_PUB_KEY: \&str = "${{ secrets.RS_PUB_KEY }}";|g' libs/hbb_common/src/config.rs
          sed -i 's|pub const API_SERVER: &str = ".*";|pub const API_SERVER: \&str = "${{ secrets.API_SERVER }}";|g' libs/hbb_common/src/config.rs
-         sed -i 's|RwLock::new("RustDesk".to_owned())|RwLock::new("PhinconRemote".to_owned())|g' libs/hbb_common/src/config.rs
          sed -n '71p;116,118p' libs/hbb_common/src/config.rs
 
       - name: Build RustDesk Windows x64
